@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,10 +24,12 @@ export function UploadForm() {
   const [language, setLanguage] = useState("zh");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [noCredits, setNoCredits] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setNoCredits(false);
     setLoading(true);
     try {
       const res = await fetch("/api/jobs", {
@@ -39,6 +42,10 @@ export function UploadForm() {
         }),
       });
       const body = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setNoCredits(true);
+        return;
+      }
       if (!res.ok) {
         throw new Error(body.error ?? `Request failed (${res.status})`);
       }
@@ -98,6 +105,15 @@ export function UploadForm() {
           </select>
         </div>
       </div>
+
+      {noCredits && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          You don't have enough credits —{" "}
+          <Link href="/credits" className="font-semibold underline">
+            Buy credits
+          </Link>
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

@@ -36,7 +36,21 @@ export async function POST(req: Request) {
   const topic =
     typeof body.topic === "string" && body.topic.trim() ? body.topic.trim().slice(0, 200) : null;
 
-  // 3. Insert job + session with the Secret key. The user is already authenticated above;
+  // 3. Fast credit floor (M2). The precise per-minute check runs on the worker once
+  //    the video's duration is known; here we only block an empty balance.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("credits_balance")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (!profile || Number(profile.credits_balance) < 1) {
+    return NextResponse.json(
+      { error: "insufficient credits — please buy more at /credits", code: "insufficient_credits" },
+      { status: 402 },
+    );
+  }
+
+  // 4. Insert job + session with the Secret key. The user is already authenticated above;
   //    the Secret key bypasses RLS so both rows go in without policy ping-pong.
   const admin = createAdminClient();
 
