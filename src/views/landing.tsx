@@ -1,11 +1,12 @@
-import { Link } from "react-router";
+"use client";
+
+import Link from "next/link";
 import { ArrowRight, Clock, ShieldCheck, Sparkles } from "lucide-react";
 
 import { Reveal } from "@/components/reveal";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import { usePageMeta } from "@/hooks/use-page-meta";
 
 const features = [
   {
@@ -34,12 +35,7 @@ const transcript = [
   { t: "00:14", line: "三分鐘後，逐字稿就會寄到你的信箱。" },
 ];
 
-export default function IndexPage() {
-  usePageMeta({
-    title: "Video Speed Reader — 上傳影片，三分鐘內拿到逐字稿",
-    description:
-      "Upload your video, get a clean transcript in three minutes. Whisper-powered transcripts in Chinese and English for creators, educators and engineers.",
-  });
+export default function LandingPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -67,12 +63,12 @@ export default function IndexPage() {
               </p>
               <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Button asChild variant="hero" size="xl">
-                  <Link to="/signup">
+                  <Link href="/signup">
                     Get started free <ArrowRight />
                   </Link>
                 </Button>
                 <Button asChild variant="glass" size="xl">
-                  <Link to="/auth">Sign in / 登入</Link>
+                  <Link href="/auth">Sign in / 登入</Link>
                 </Button>
               </div>
             </Reveal>

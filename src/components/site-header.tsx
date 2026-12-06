@@ -1,4 +1,6 @@
-import { Link } from "react-router";
+"use client";
+
+import Link from "next/link";
 
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -14,11 +16,11 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           {ready && session ? (
             <Button asChild variant="hero" size="sm">
-              <Link to="/app">Open app</Link>
+              <Link href="/app">Open app</Link>
             </Button>
           ) : (
             <Button asChild variant="hero" size="sm">
-              <Link to="/auth">Sign in / 登入</Link>
+              <Link href="/auth">Sign in / 登入</Link>
             </Button>
           )}
         </div>

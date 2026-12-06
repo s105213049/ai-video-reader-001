@@ -22,3 +22,12 @@ dist
 *.njsproj
 *.sln
 *.sw?
+
+# Next.js
+.next
+out
+next-env.d.ts
+
+# EC2 worker venv / Python caches
+worker/venv/
+__pycache__/

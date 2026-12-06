@@ -1,9 +1,10 @@
 /*
- * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * Keep every @import in this top block. Web fonts (Nunito, Fredoka, Huninn 粉圓, JetBrains Mono) load via <link> in index.html.
+ * Tailwind v4 entry: config lives here (no tailwind.config.js); postcss.config.mjs only loads @tailwindcss/postcss.
+ * Keep every @import in this top block. Web fonts (Nunito, Fredoka, Huninn 粉圓, JetBrains Mono) load via <link> in app/layout.tsx.
  */
 @import "tailwindcss" source(none);
 @source "../src";
+@source "../app";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));

@@ -1,8 +1,8 @@
-import { Link } from "react-router";
+import Link from "next/link";
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground">
+    <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground">
       <span className="grid size-8 place-items-center rounded-lg bg-gradient-primary shadow-glow">
         <span className="flex h-3.5 items-center gap-[2px]" aria-hidden="true">
           {[0.5, 1, 0.7, 0.9, 0.45].map((h, i) => (
