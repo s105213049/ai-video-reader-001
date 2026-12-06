@@ -36,10 +36,6 @@ const statusLabels: Record<string, string> = {
   insufficient_credits: "insufficient credits",
 };
 
-function truncate(text: string, max = 50) {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
 export default async function UploadPage() {
   // Server-side auth guard: no signed-in user → /auth.
   const supabase = await createClient();
@@ -108,22 +104,22 @@ export default async function UploadPage() {
                       <TableCell className="whitespace-nowrap text-muted-foreground">
                         {formatDistanceToNow(new Date(job.created_at), { addSuffix: true })}
                       </TableCell>
-                      <TableCell className="max-w-[22rem]">
+                      <TableCell className="max-w-[9rem] sm:max-w-[13rem]">
                         <span className="block truncate font-mono text-xs" title={job.video_source_url}>
-                          {truncate(job.video_source_url)}
+                          {job.video_source_url}
                         </span>
                       </TableCell>
                       <TableCell>
                         <span
                           className={cn(
-                            "inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                            "inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
                             statusStyles[job.status] ?? statusStyles["pending"],
                           )}
                         >
                           {statusLabels[job.status] ?? job.status}
                         </span>
                         {job.status === "insufficient_credits" && (
-                          <a href="/credits" className="ml-2 text-xs font-medium text-primary-glow hover:underline">
+                          <a href="/credits" className="mt-1 block whitespace-nowrap text-xs font-medium text-primary-glow hover:underline">
                             Buy credits
                           </a>
                         )}

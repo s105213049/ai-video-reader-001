@@ -52,7 +52,7 @@ export function SummaryCell({ jobId, hasSummary }: { jobId: string; hasSummary: 
         type="button"
         onClick={load}
         disabled={loading}
-        className="inline-flex items-center gap-1 font-medium text-primary-glow hover:underline disabled:opacity-60"
+        className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-primary-glow hover:underline disabled:opacity-60"
       >
         {loading ? (
           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
