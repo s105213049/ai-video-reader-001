@@ -1,30 +1,31 @@
-import type { User } from "@supabase/supabase-js";
-import { useRouteLoaderData } from "react-router";
-import { LogOut, UploadCloud } from "lucide-react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { UploadCloud } from "lucide-react";
 
 import { Logo } from "@/components/logo";
-import { Button } from "@/components/ui/button";
-import { usePageMeta } from "@/hooks/use-page-meta";
-import { useSignOut } from "@/hooks/use-sign-out";
-import { AUTHENTICATED_ROUTE_ID } from "@/lib/route-ids";
+import { SignOutButton } from "@/components/sign-out-button";
+import { createClient } from "@/lib/supabase/server";
 
-export default function AppPage() {
-  const { user } = useRouteLoaderData(AUTHENTICATED_ROUTE_ID) as { user: User };
-  usePageMeta({
-    title: "Dashboard — Video Speed Reader",
-    description: "Your Video Speed Reader dashboard.",
-    noindex: true,
-  });
-  const signOut = useSignOut();
+export const metadata: Metadata = {
+  title: "Dashboard — Video Speed Reader",
+  description: "Your Video Speed Reader dashboard.",
+  robots: { index: false, follow: false },
+};
+
+export default async function AppPage() {
+  // Server-side auth guard: no signed-in user → /auth.
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/auth");
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
           <Logo />
-          <Button variant="glass" size="sm" onClick={signOut}>
-            <LogOut /> Sign out
-          </Button>
+          <SignOutButton />
         </div>
       </header>
 

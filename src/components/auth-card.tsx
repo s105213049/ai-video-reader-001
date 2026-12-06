@@ -1,5 +1,8 @@
+"use client";
+
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -7,12 +10,12 @@ import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { createClient } from "@/lib/supabase/client";
 
 type Mode = "signin" | "signup";
 
 export function AuthCard({ mode }: { mode: Mode }) {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -21,10 +24,17 @@ export function AuthCard({ mode }: { mode: Mode }) {
 
   // Already signed in? Skip straight to the app.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate("/app", { replace: true });
-    });
-  }, [navigate]);
+    createClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (data.session) router.replace("/app");
+      });
+  }, [router]);
+
+  function goToApp() {
+    router.replace("/app");
+    router.refresh();
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -33,6 +43,7 @@ export function AuthCard({ mode }: { mode: Mode }) {
       return;
     }
     setLoading(true);
+    const supabase = createClient();
     try {
       if (isSignUp) {
         const { data, error } = await supabase.auth.signUp({
@@ -42,14 +53,14 @@ export function AuthCard({ mode }: { mode: Mode }) {
         });
         if (error) throw error;
         if (data.session) {
-          navigate("/app", { replace: true });
+          goToApp();
         } else {
           setCheckEmail(true);
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate("/app", { replace: true });
+        goToApp();
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -120,14 +131,14 @@ export function AuthCard({ mode }: { mode: Mode }) {
                 {isSignUp ? (
                   <>
                     Already have an account?{" "}
-                    <Link to="/auth" className="font-medium text-primary-glow hover:underline">
+                    <Link href="/auth" className="font-medium text-primary-glow hover:underline">
                       Sign in
                     </Link>
                   </>
                 ) : (
                   <>
                     New here?{" "}
-                    <Link to="/signup" className="font-medium text-primary-glow hover:underline">
+                    <Link href="/signup" className="font-medium text-primary-glow hover:underline">
                       Create an account
                     </Link>
                   </>
