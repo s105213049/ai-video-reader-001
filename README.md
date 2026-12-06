@@ -13,6 +13,7 @@ A **Next.js 16 (App Router)** app with **Supabase** email/password auth (cookie 
 | `/auth`   | Sign in                               |
 | `/signup` | Sign up                               |
 | `/app`    | Dashboard (signed-in users only)      |
+| `/upload` | Submit a video + list/download transcripts (signed-in) |
 
 Routes live in `app/`; shared page bodies live in `src/views/`.
 

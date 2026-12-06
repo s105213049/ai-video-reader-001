@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { UploadCloud } from "lucide-react";
+import { ArrowRight, UploadCloud } from "lucide-react";
 
-import { Logo } from "@/components/logo";
-import { SignOutButton } from "@/components/sign-out-button";
+import { AppHeader } from "@/components/app-header";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -22,12 +24,7 @@ export default async function AppPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-border/60 bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <Logo />
-          <SignOutButton />
-        </div>
-      </header>
+      <AppHeader current="/app" />
 
       <main className="relative flex-1">
         <div className="pointer-events-none absolute inset-0 bg-hero opacity-60" />
@@ -40,9 +37,14 @@ export default async function AppPage() {
               <UploadCloud className="size-6" />
             </div>
             <p className="mx-auto mt-5 max-w-md text-muted-foreground">
-              Your dashboard is coming soon. Upload functionality will be added in the next
-              milestone.
+              Submit a video link and get a clean transcript back in a few minutes.
             </p>
+            <Link
+              href="/upload"
+              className={cn(buttonVariants({ variant: "hero", size: "lg" }), "mt-6")}
+            >
+              Go to Upload <ArrowRight />
+            </Link>
           </div>
         </div>
       </main>
