@@ -1,0 +1,49 @@
+# M4 stopgap: this account's CodeBuild concurrent-build quota is 0 in every region, so the
+# worker image is built by GitHub Actions instead and pushed to the same ECR repo.
+# Auth is OIDC (no stored AWS keys): the role only trusts pushes to main of this repo
+# and can only push to ai-video-reader-worker. buildspec.yml + the CodeBuild project stay
+# in place so CodeBuild can take over once the quota is raised.
+name: worker-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/worker-image.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: worker-image
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: ai-video-reader-worker
+  AWS_ROLE_ARN: arn:aws:iam::473295564332:role/ai-video-reader-github-actions-role
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push (linux/amd64 to match Fargate)
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+        run: |
+          docker build --platform linux/amd64 -t "$IMAGE:latest" -t "$IMAGE:${GITHUB_SHA::7}" ./worker
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_SHA::7}"
