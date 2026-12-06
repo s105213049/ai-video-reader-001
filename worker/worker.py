@@ -7,11 +7,13 @@ M2 credits: 1 credit = 1 started minute (ceil). If the video is longer than the
 balance, the job ends as `insufficient_credits` and Whisper is never called.
 Credits are only deducted when the job reaches `done`.
 
-Started by distributor.py (one process per claimed job). Reads JOB_ID from env.
-Reads OPENAI_API_KEY / SUPABASE_URL / SUPABASE_SECRET_KEY from AWS Secrets Manager
-(names prefixed `ai-video-reader/`). The EC2's IAM instance profile allows
-`secretsmanager:GetSecretValue` on `ai-video-reader/*` only, so no credentials
-ever live on disk.
+Reads JOB_ID from env. Two ways to run:
+- M4 (Fargate): started by the Lambda distributor via ecs:RunTask; OPENAI_API_KEY /
+  SUPABASE_URL / SUPABASE_SECRET_KEY arrive as env vars on the container.
+- M1 (EC2): started by distributor.py (one process per claimed job); when those env
+  vars are absent, the three values are read from AWS Secrets Manager (names
+  prefixed `ai-video-reader/`) via the EC2's IAM instance profile, so no
+  credentials ever live on disk.
 """
 import math
 import os
@@ -26,6 +28,7 @@ from openai import OpenAI
 from supabase import create_client
 
 SECRET_PREFIX = "ai-video-reader/"
+SECRET_ENV_KEYS = ("OPENAI_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY")
 
 
 def _get_secret(client, name: str) -> str:
@@ -34,7 +37,9 @@ def _get_secret(client, name: str) -> str:
 
 
 def _load_secrets() -> dict[str, str]:
-    """Pull the three M1 secrets from AWS Secrets Manager."""
+    """Env first (M4 Fargate), else AWS Secrets Manager (M1 EC2 instance profile)."""
+    if all(os.environ.get(k) for k in SECRET_ENV_KEYS):
+        return {k: os.environ[k] for k in SECRET_ENV_KEYS}
     sm = boto3.client("secretsmanager")
     return {
         "OPENAI_API_KEY": _get_secret(sm, "openai-api-key"),
