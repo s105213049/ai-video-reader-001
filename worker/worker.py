@@ -1,6 +1,11 @@
 """
-M1 worker: processes ONE job — downloads the video, runs Whisper, writes the TXT
-back to job_sessions.subtitle_txt_content, then marks the job done.
+M1/M2 worker: processes ONE job — checks the user's credits against the video length,
+downloads the video, runs Whisper, writes the TXT back to
+job_sessions.subtitle_txt_content, deducts credits, then marks the job done.
+
+M2 credits: 1 credit = 1 started minute (ceil). If the video is longer than the
+balance, the job ends as `insufficient_credits` and Whisper is never called.
+Credits are only deducted when the job reaches `done`.
 
 Started by distributor.py (one process per claimed job). Reads JOB_ID from env.
 Reads OPENAI_API_KEY / SUPABASE_URL / SUPABASE_SECRET_KEY from AWS Secrets Manager
@@ -125,6 +130,51 @@ def split_chunks(mp3_path: Path, dest_dir: Path) -> list[Path]:
     return chunks
 
 
+def probe_minutes_cheap(url: str) -> int | None:
+    """Ask yt-dlp for the duration WITHOUT downloading. None when the source has no
+    manifest duration (direct CloudFront/S3 mp4s print "NA") — then we fall back to
+    ffprobe after the download."""
+    try:
+        out = subprocess.run(
+            ["yt-dlp", "--no-playlist", "--no-warnings", "--print", "duration", "--", url],
+            check=True, capture_output=True, text=True, timeout=60,
+        ).stdout.strip().splitlines()
+    except (subprocess.SubprocessError, OSError):
+        return None
+    if not out or out[0].upper() == "NA":
+        return None
+    try:
+        return minutes_for(float(out[0]))
+    except ValueError:
+        return None
+
+
+def minutes_for(seconds: float) -> int:
+    """Credits for a duration: every started minute counts, minimum 1."""
+    return max(1, math.ceil(seconds / 60))
+
+
+def get_balance(user_id: str) -> float:
+    row = (
+        db.table("profiles").select("credits_balance").eq("id", user_id)
+        .maybe_single().execute()
+    )
+    return float(row.data["credits_balance"]) if row and row.data else 0.0
+
+
+def mark_insufficient(job: dict, minutes: int, balance: float) -> None:
+    """Terminal state: no Whisper call, no charge. A 0-amount ledger note explains why."""
+    update_job(job["id"], status="insufficient_credits")
+    db.table("credit_transactions").insert({
+        "user_id": job["user_id"],
+        "amount": 0,
+        "type": "deduction",
+        "description": f"Insufficient credits: video is {minutes} min, you have {balance:g}",
+        "job_id": job["id"],
+    }).execute()
+    print(f"[{job['id']}] insufficient credits ({minutes} min > {balance:g})", flush=True)
+
+
 def transcribe_chunk(chunk_path: Path, language: str) -> str:
     with open(chunk_path, "rb") as f:
         return openai_client.audio.transcriptions.create(
@@ -144,13 +194,31 @@ def main() -> None:
         return
 
     # distributor.py already claimed the job (pending → downloading); this is idempotent.
+    # Claiming first means a crash below leaves the job in `downloading`, never re-spawned.
     update_job(job_id, status="downloading")
+
+    # M2 credit gate #1 — cheap: duration from yt-dlp metadata, no download.
+    balance = get_balance(job["user_id"])
+    minutes = probe_minutes_cheap(job["video_source_url"])
+    print(f"[{job_id}] balance {balance:g} cr, probed duration: "
+          f"{f'{minutes} min' if minutes is not None else 'unknown (NA)'}", flush=True)
+    if minutes is not None and minutes > balance:
+        mark_insufficient(job, minutes, balance)
+        return
+
     print(f"[{job_id}] downloading {job['video_source_url']}", flush=True)
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         video = download_video(job["video_source_url"], tmp_path)
         mp3 = to_mp3(video, tmp_path)
+
+        # M2 credit gate #2 — precise: ffprobe on the downloaded audio. This is also
+        # the number we bill, so the charge matches the audio Whisper actually hears.
+        minutes = minutes_for(get_duration_seconds(mp3))
+        if minutes > balance:
+            mark_insufficient(job, minutes, balance)
+            return
 
         update_job(job_id, status="transcribe")
         chunks = split_chunks(mp3, tmp_path)
@@ -161,9 +229,19 @@ def main() -> None:
         )
 
         update_session(session_id, subtitle_txt_content=full_text)
+
+        # Deduct on success only (ledger row + balance in one DB transaction;
+        # returns False if this job was already charged).
+        charged = db.rpc("deduct_job_credits", {
+            "p_user_id": job["user_id"],
+            "p_job_id": job_id,
+            "p_minutes": minutes,
+            "p_description": f"Transcribed {minutes} min video",
+        }).execute().data
         update_job(job_id, status="done")
 
-    print(f"[{job_id}] done — {len(full_text)} chars", flush=True)
+    print(f"[{job_id}] done — {len(full_text)} chars, "
+          f"{'charged ' + str(minutes) + ' cr' if charged else 'already charged'}", flush=True)
 
 
 if __name__ == "__main__":

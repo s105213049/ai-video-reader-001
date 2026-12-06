@@ -28,6 +28,11 @@ const statusStyles: Record<string, string> = {
   downloading: "bg-muted text-muted-foreground",
   transcribe: "bg-primary/15 text-primary",
   done: "bg-accent text-accent-foreground",
+  insufficient_credits: "bg-destructive/10 text-destructive",
+};
+
+const statusLabels: Record<string, string> = {
+  insufficient_credits: "insufficient credits",
 };
 
 function truncate(text: string, max = 50) {
@@ -102,8 +107,13 @@ export default async function UploadPage() {
                             statusStyles[job.status] ?? statusStyles["pending"],
                           )}
                         >
-                          {job.status}
+                          {statusLabels[job.status] ?? job.status}
                         </span>
+                        {job.status === "insufficient_credits" && (
+                          <a href="/credits" className="ml-2 text-xs font-medium text-primary-glow hover:underline">
+                            Buy credits
+                          </a>
+                        )}
                       </TableCell>
                       <TableCell>
                         {job.status === "done" ? (
