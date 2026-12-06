@@ -4,6 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Download } from "lucide-react";
 
 import { AppHeader } from "@/components/app-header";
+import { SummaryCell } from "@/components/summary-cell";
 import { UploadForm } from "@/components/upload-form";
 import {
   Table,
@@ -35,10 +36,6 @@ const statusLabels: Record<string, string> = {
   insufficient_credits: "insufficient credits",
 };
 
-function truncate(text: string, max = 50) {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
 export default async function UploadPage() {
   // Server-side auth guard: no signed-in user → /auth.
   const supabase = await createClient();
@@ -50,10 +47,21 @@ export default async function UploadPage() {
   // RLS already limits rows to this user; the explicit filter keeps intent obvious.
   const { data: jobs, error } = await supabase
     .from("jobs")
-    .select("id, created_at, video_source_url, status")
+    .select("id, created_at, video_source_url, status, current_session_id")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(20);
+
+  // Which finished jobs already have a cached AI summary ("View" vs "Summarize").
+  const sessionIds = (jobs ?? []).flatMap((j) => (j.current_session_id ? [j.current_session_id] : []));
+  const { data: summarized } = sessionIds.length
+    ? await supabase
+        .from("job_sessions")
+        .select("id")
+        .in("id", sessionIds)
+        .not("summary_content", "is", null)
+    : { data: [] };
+  const summarizedIds = new Set((summarized ?? []).map((s) => s.id));
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -87,6 +95,7 @@ export default async function UploadPage() {
                     <TableHead>URL</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Transcript</TableHead>
+                    <TableHead>Summary</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -95,22 +104,22 @@ export default async function UploadPage() {
                       <TableCell className="whitespace-nowrap text-muted-foreground">
                         {formatDistanceToNow(new Date(job.created_at), { addSuffix: true })}
                       </TableCell>
-                      <TableCell className="max-w-[22rem]">
+                      <TableCell className="max-w-[9rem] sm:max-w-[13rem]">
                         <span className="block truncate font-mono text-xs" title={job.video_source_url}>
-                          {truncate(job.video_source_url)}
+                          {job.video_source_url}
                         </span>
                       </TableCell>
                       <TableCell>
                         <span
                           className={cn(
-                            "inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                            "inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
                             statusStyles[job.status] ?? statusStyles["pending"],
                           )}
                         >
                           {statusLabels[job.status] ?? job.status}
                         </span>
                         {job.status === "insufficient_credits" && (
-                          <a href="/credits" className="ml-2 text-xs font-medium text-primary-glow hover:underline">
+                          <a href="/credits" className="mt-1 block whitespace-nowrap text-xs font-medium text-primary-glow hover:underline">
                             Buy credits
                           </a>
                         )}
@@ -125,6 +134,16 @@ export default async function UploadPage() {
                             <Download className="size-3.5" aria-hidden="true" />
                             .txt
                           </a>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {job.status === "done" ? (
+                          <SummaryCell
+                            jobId={job.id}
+                            hasSummary={!!job.current_session_id && summarizedIds.has(job.current_session_id)}
+                          />
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
